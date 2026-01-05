@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SciMotion: Física Avanzada</title>
+    <style>
+        /* --- ESTÉTICA CYBERPUNK RESPONSIVA --- */
+        :root {
+            --neon-blue: #00f3ff;
+            --neon-pink: #ff00ff;
+            --neon-green: #00ff41;
+            --neon-red: #ff3131;
+            --neon-yellow: #ffee00;
+            --bg-color: #050510;
+            --panel-bg: rgba(20, 20, 40, 0.95);
+        }
+
+        body {
+            margin: 0;
+            padding: 10px;
+            font-family: 'Segoe UI', 'Courier New', monospace;
+            background-color: var(--bg-color);
+            background-image: radial-gradient(circle at 50% 50%, #1a1a3a 0%, #050510 100%);
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        #game-interface {
+            width: 100%;
+            max-width: 750px;
+            background: var(--panel-bg);
+            border: 2px solid var(--neon-blue);
+            box-shadow: 0 0 25px rgba(0, 243, 255, 0.2);
+            border-radius: 15px;
+            padding: 20px;
+            box-sizing: border-box;
+            backdrop-filter: blur(5px);
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Elementos decorativos de fondo */
+        .scan-line {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 5px;
+            background: rgba(0, 243, 255, 0.1);
+            animation: scan 3s linear infinite;
+            pointer-events: none;
+        }
+
+        .screen { display: none; text-align: center; animation: fadeIn 0.4s ease; }
+        .active { display: block; }
+
+        h1 {
+            font-size: clamp(2rem, 8vw, 3.5rem);
+            text-shadow: 3px 3px 0px var(--neon-pink);
+            margin: 10px 0;
+            letter-spacing: 3px;
+            font-weight: 800;
+            font-style: italic;
+        }
+
+        .category-tag {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            color: var(--neon-yellow);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+            display: inline-block;
+        }
+
+        /* HUD Responsivo */
+        .hud-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            font-size: clamp(0.9rem, 3vw, 1.2rem);
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+            padding-bottom: 10px;
+        }
+
+        .hearts { color: var(--neon-red); letter-spacing: 5px; }
+
+        .timer-container {
+            width: 100%; height: 6px; background: #333;
+            border-radius: 3px; margin-bottom: 25px; overflow: hidden;
+        }
+        .timer-bar { height: 100%; width: 100%; background: var(--neon-blue); transition: width 0.1s linear; }
+
+        .question-text {
+            font-size: clamp(1.1rem, 4.5vw, 1.5rem);
+            margin-bottom: 25px;
+            min-height: 60px;
+            line-height: 1.3;
+            font-weight: 600;
+        }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        @media (max-width: 550px) {
+            .options-grid { grid-template-columns: 1fr; }
+            #game-interface { padding: 15px; border-width: 1px; }
+        }
+
+        button {
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid var(--neon-blue);
+            color: white;
+            padding: 15px;
+            font-family: inherit;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            border-radius: 8px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        button:hover {
+            background: var(--neon-blue);
+            color: black;
+            box-shadow: 0 0 15px var(--neon-blue);
+            font-weight: bold;
+        }
+
+        .start-btn {
+            width: 100%; margin-top: 20px; padding: 20px;
+            border: 2px solid var(--neon-green); color: var(--neon-green);
+            font-size: 1.3rem; font-weight: bold; text-transform: uppercase;
+        }
+        .start-btn:hover { background: var(--neon-green); color: black; }
+
+        button.correct { background: var(--neon-green) !important; color: black !important; border-color: var(--neon-green); }
+        button.wrong { background: var(--neon-red) !important; border-color: var(--neon-red); animation: shake 0.4s; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+        @keyframes scan { 0% { top: 0; opacity: 0; } 50% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+    </style>
+</head>
+<body>
+
+<div id="game-interface">
+    <div class="scan-line"></div>
+
+    <div id="start-screen" class="screen active">
+        <h1>SciMotion</h1>
+        <p style="color: var(--neon-blue); font-size: 1.2rem; letter-spacing: 2px;">LA ENERGIA EN LOS PROCESOS DE LA VIDA</p>
+        
+        <div style="text-align: left; background: rgba(255,255,255,0.05); padding: 20px; border-radius: 10px; margin: 20px 0; font-size: 0.9rem;">
+            <p><strong>📂 MÓDULOS CARGADOS:</strong></p>
+            <ul style="color: #aaa; list-style-type: square;">
+                <li>Cinemática (MRU, MRUV, Caída Libre)</li>
+                <li>Leyes de Newton y Diagramas</li>
+                <li>Energía, Impulso y Momento</li>
+                <li>Ondas Electromagnéticas</li>
+                <li>Sistemas Termodinámicos</li>
+            </ul>
+        </div>
+        
+        <button class="start-btn" onclick="game.init()">INICIAR ENTRENAMIENTO</button>
+    </div>
+
+    <div id="game-screen" class="screen">
+        <div class="hud-top">
+            <span id="score-display">PTS: 0</span>
+            <span id="level-display">PREGUNTA 1/10</span>
+            <span class="hearts" id="hearts-display">❤❤❤</span>
+        </div>
+        
+        <div class="timer-container"><div id="timer-bar" class="timer-bar"></div></div>
+        
+        <div id="category-badge" class="category-tag">CARGANDO TEMA...</div>
+        <div class="question-text" id="question-text">Inicializando...</div>
+        
+        <div class="options-grid" id="options-container"></div>
+        
+        <p id="feedback-msg" style="height: 20px; margin-top: 15px; font-weight: bold;"></p>
+    </div>
+
+    <div id="end-screen" class="screen">
+        <h2 id="end-title">SESIÓN TERMINADA</h2>
+        <p>Calificación de desempeño:</p>
+        <h1 id="final-score" style="font-size: 4rem; margin: 10px 0; color: var(--neon-blue)">0</h1>
+        <p id="end-comment" style="color: #ccc; margin-bottom: 25px;"></p>
+        <button class="start-btn" onclick="location.reload()">NUEVA SESIÓN</button>
+    </div>
+</div>
+
+<script>
+    /* ================= BASE DE DATOS DE PREGUNTAS ================= */
+    const fullQuestionPool = [
+        // --- CINEMÁTICA Y MOVIMIENTO ---
+        { cat: "CINEMÁTICA", q: "¿Cuál es la fórmula de la aceleración?", options: ["a = (vf - vi) / t", "a = d / t", "a = m * F", "a = vi + vf"], a: 0 },
+        { cat: "CINEMÁTICA", q: "En el tiro parabólico, ¿qué tipo de movimiento hay en el eje horizontal (X)?", options: ["MRUV (Acelerado)", "MRU (Constante)", "Caída Libre", "Circular"], a: 1 },
+        { cat: "CINEMÁTICA", q: "Si un objeto parte del reposo, su velocidad inicial (vo) es:", options: ["Infinita", "9.8 m/s", "Cero", "Variable"], a: 2 },
+        { cat: "CINEMÁTICA", q: "¿Qué magnitud es la Velocidad?", options: ["Escalar (solo número)", "Vectorial (tiene dirección)", "Adimensional", "De temperatura"], a: 1 },
+
+        // --- LEYES DE NEWTON ---
+        { cat: "DINÁMICA", q: "La Primera Ley de Newton también se conoce como:", options: ["Ley de Acción-Reacción", "Ley de la Inercia", "Ley de la Fuerza", "Ley de Gravitación"], a: 1 },
+        { cat: "DINÁMICA", q: "En un diagrama de cuerpo libre, la fuerza perpendicular a la superficie es:", options: ["Peso (W)", "Fricción (fr)", "Normal (N)", "Tensión (T)"], a: 2 },
+        { cat: "DINÁMICA", q: "Si empujas una pared y te vas hacia atrás, es un ejemplo de:", options: ["1ª Ley", "2ª Ley", "3ª Ley (Acción-Reacción)", "Ley de Hooke"], a: 2 },
+
+        // --- ENERGÍA E IMPULSO ---
+        { cat: "ENERGÍA", q: "¿Qué relación existe entre Impulso (J) y Momento Lineal (p)?", options: ["J = masa / p", "J = Δp (Cambio de momento)", "Son opuestos", "No tienen relación"], a: 1 },
+        { cat: "ENERGÍA", q: "Fórmula del Momento Lineal (p):", options: ["p = m * v", "p = F * t", "p = m * a", "p = W / g"], a: 0 },
+        { cat: "ENERGÍA", q: "Un sistema donde NO entra ni sale materia NI energía es:", options: ["Abierto", "Cerrado", "Aislado", "Dinámico"], a: 2 },
+        { cat: "ENERGÍA", q: "Un vaso de café caliente destapado es un sistema:", options: ["Abierto (intercambia masa y energía)", "Cerrado (solo energía)", "Aislado", "Adiabático"], a: 0 },
+
+        // --- MASA Y PESO (Unidades) ---
+        { cat: "UNIDADES", q: "¿Cuál es la unidad de MASA en el sistema inglés?", options: ["Libra (lb)", "Pie (ft)", "Slug", "Newton"], a: 2 },
+        { cat: "UNIDADES", q: "¿Cuál es el valor de la gravedad (g) en el sistema inglés?", options: ["9.81 ft/s²", "32.1 ft/s²", "10 m/s²", "4.44 ft/s²"], a: 1 },
+        { cat: "UNIDADES", q: "Diferencia principal entre masa y peso:", options: ["Son lo mismo", "La masa es fuerza, el peso es materia", "La masa es cantidad de materia, el peso es fuerza", "El peso no varía en la Luna"], a: 2 },
+
+        // --- ONDAS ELECTROMAGNÉTICAS ---
+        { cat: "ONDAS", q: "¿Qué onda electromagnética tiene mayor energía y frecuencia?", options: ["Ondas de Radio", "Luz Visible", "Microondas", "Rayos Gamma"], a: 3 },
+        { cat: "ONDAS", q: "¿Qué tipo de radiación se usa comúnmente para ver huesos?", options: ["Rayos X", "Infrarrojo", "Ultravioleta", "Ondas de Radio"], a: 0 },
+        { cat: "ONDAS", q: "¿Qué característica define el color de la luz visible?", options: ["Su amplitud", "Su longitud de onda / frecuencia", "Su velocidad", "Su magnetismo"], a: 1 },
+        
+        // --- EXTRAS ---
+        { cat: "GENERAL", q: "Si un nadador empuja el agua hacia atrás para ir adelante, usa:", options: ["Energía Potencial", "3ª Ley de Newton e Impulso", "Fricción estática", "Gravedad"], a: 1 }
+    ];
+
+    /* ================= LÓGICA DEL JUEGO ================= */
+    const game = {
+        questions: [],
+        currentQ: 0,
+        score: 0,
+        lives: 3,
+        maxQuestions: 8, // Aumentado a 8 preguntas por ronda
+        timer: null,
+        timeLeft: 100,
+        isPaused: false,
+
+        init: function() {
+            // Mezclar preguntas y tomar 8 al azar
+            this.questions = fullQuestionPool.sort(() => 0.5 - Math.random()).slice(0, this.maxQuestions);
+            
+            this.currentQ = 0;
+            this.score = 0;
+            this.lives = 3;
+            this.isPaused = false;
+
+            document.getElementById('start-screen').classList.remove('active');
+            document.getElementById('game-screen').classList.add('active');
+            
+            this.updateHUD();
+            this.loadQuestion();
+            this.startTimer();
+        },
+
+        loadQuestion: function() {
+            if (this.currentQ >= this.questions.length) {
+                this.gameOver(true);
+                return;
+            }
+
+            const qData = this.questions[this.currentQ];
+            document.getElementById('category-badge').innerText = "TEMA: " + qData.cat;
+            document.getElementById('question-text').innerText = qData.q;
+            
+            const container = document.getElementById('options-container');
+            container.innerHTML = ''; // Limpiar botones
+
+            qData.options.forEach((opt, index) => {
+                const btn = document.createElement('button');
+                btn.innerText = opt;
+                btn.onclick = () => this.checkAnswer(index, btn);
+                container.appendChild(btn);
+            });
+
+            this.timeLeft = 100;
+            document.getElementById('feedback-msg').innerText = "";
+            document.getElementById('feedback-msg').style.color = "var(--neon-blue)";
+        },
+
+        checkAnswer: function(selectedIndex, btnElement) {
+            if(this.isPaused) return;
+            this.isPaused = true;
+            
+            const correctIndex = this.questions[this.currentQ].a;
+
+            if (selectedIndex === correctIndex) {
+                // CORRECTO
+                btnElement.classList.add('correct');
+                this.score += 100 + Math.floor(this.timeLeft);
+                document.getElementById('feedback-msg').innerText = "✅ RESPUESTA CORRECTA";
+                document.getElementById('feedback-msg').style.color = "var(--neon-green)";
+            } else {
+                // INCORRECTO
+                btnElement.classList.add('wrong');
+                this.lives--;
+                document.getElementById('feedback-msg').innerText = "❌ ERROR EN EL CÁLCULO";
+                document.getElementById('feedback-msg').style.color = "var(--neon-red)";
+                
+                // Mostrar la correcta
+                const buttons = document.getElementById('options-container').children;
+                buttons[correctIndex].classList.add('correct');
+            }
+
+            this.updateHUD();
+
+            if (this.lives <= 0) {
+                setTimeout(() => this.gameOver(false), 1500);
+            } else {
+                setTimeout(() => {
+                    this.currentQ++;
+                    this.isPaused = false;
+                    this.loadQuestion();
+                }, 1500);
+            }
+        },
+
+        startTimer: function() {
+            if(this.timer) clearInterval(this.timer);
+            this.timer = setInterval(() => {
+                if(!this.isPaused) {
+                    this.timeLeft -= 0.4; // Ajuste de dificultad del tiempo
+                    document.getElementById('timer-bar').style.width = this.timeLeft + "%";
+
+                    if(this.timeLeft <= 0) {
+                        this.isPaused = true;
+                        this.lives--;
+                        this.updateHUD();
+                        document.getElementById('feedback-msg').innerText = "⚠️ TIEMPO AGOTADO";
+                        
+                        if(this.lives <= 0) {
+                            setTimeout(() => this.gameOver(false), 1000);
+                        } else {
+                            setTimeout(() => {
+                                this.currentQ++;
+                                this.isPaused = false;
+                                this.loadQuestion();
+                            }, 1500);
+                        }
+                    }
+                }
+            }, 50);
+        },
+
+        updateHUD: function() {
+            document.getElementById('score-display').innerText = `PTS: ${this.score}`;
+            document.getElementById('level-display').innerText = `PREGUNTA ${this.currentQ + 1}/${this.maxQuestions}`;
+            
+            let hearts = "";
+            for(let i=0; i<3; i++) {
+                hearts += i < this.lives ? "❤" : "💀";
+            }
+            document.getElementById('hearts-display').innerText = hearts;
+        },
+
+        gameOver: function(win) {
+            clearInterval(this.timer);
+            document.getElementById('game-screen').classList.remove('active');
+            document.getElementById('end-screen').classList.add('active');
+            document.getElementById('final-score').innerText = this.score;
+            
+            const title = document.getElementById('end-title');
+            const comment = document.getElementById('end-comment');
+
+            if (win) {
+                title.innerText = "ENTRENAMIENTO COMPLETADO";
+                title.style.color = "var(--neon-green)";
+                if(this.score > 800) comment.innerText = "Rango: FÍSICO TEÓRICO (Sobresaliente)";
+                else comment.innerText = "Rango: ESTUDIANTE APROBADO";
+            } else {
+                title.innerText = "SISTEMA DETENIDO";
+                title.style.color = "var(--neon-red)";
+                comment.innerText = "Demasiados errores. Se requiere más estudio.";
+            }
+        }
+    };
+</script>
+
+</body>
+</html>
